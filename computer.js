@@ -22,15 +22,15 @@ $('#sound').onclick=e=>{loud=!loud;if(loud){ac??=new AudioContext;ac.resume().th
 
 /* ---- the things ---- */
 const img=n=>`<img src="art/things/${n}.webp" width="440" height="440" alt="" draggable="false">`
-const picture=d=>img(d.id),food=d=>img(d.kind==='trash'?'ball':d.id)   // the trash can stays; the computer gets one paper ball
+const picture=d=>img(d.id),food=picture
 desk.innerHTML=things.map((d,i)=>`<button class="thing" data-id="${d.id}" style="--r:${[-3,2,-1,3,-2,2,0,0][i%8]}deg" aria-label="${esc(d.title+'. '+d.line)}"><span class="pic" style="display:block">${picture(d)}</span><span class=\"tag\"><span>${esc(d.title)}</span></span></button>`).join('')
 const button=d=>desk.querySelector(`[data-id="${d.id}"]`),find=id=>things.find(d=>d.id===id)
 
 /* ---- where everything lies ---- */
 const field=await makeField($('#field'),still),face=makeFace($('#face'),still),home=new Map,bubble=makeBubble(desk.parentNode===body?body:body,still)
 desk.before(bubble.el)
-// a long line never covers the sentence under the name, the paper or the trash
-new ResizeObserver(()=>{const e=bubble.el;e.style.marginTop=e.style.marginBottom='0px';const r=e.getBoundingClientRect();if(!r.height)return;if(e.classList.contains('down')){const d=$('#hello').getBoundingClientRect().bottom+6-r.top;if(d>0)e.style.marginBottom=-d+'px'}else{const t=home.get('trash');if(t&&r.right>t[0]-20){const d=r.bottom-(t[1]-8);if(d>0)e.style.marginTop=-d+'px'}}}).observe(bubble.el)
+// a long line never covers the sentence under the name, or the paper
+new ResizeObserver(()=>{const e=bubble.el;e.style.marginTop=e.style.marginBottom='0px';const r=e.getBoundingClientRect();if(!r.height)return;if(e.classList.contains('down')){const d=$('#hello').getBoundingClientRect().bottom+6-r.top;if(d>0)e.style.marginBottom=-d+'px'}}).observe(bubble.el)
 bubble.el.style.position='fixed';bubble.el.style.zIndex=5;bubble.on=talk=>{if(!busy&&!off)face.set(talk?'talk':face.rest)}
 let size
 function layout(){
@@ -39,10 +39,10 @@ function layout(){
   const cols=Math.min(4,things.length),rows=Math.ceil(things.length/cols),gap=10;size=Math.min((W-gap*5)/cols-26,H*.075,84);const cw=(W-gap*2)/cols,rh=size+label+16,top=H-rows*rh-6,name=$('#hello').getBoundingClientRect(),talk=Math.min(180,H*.21)
   things.forEach((d,i)=>home.set(d.id,[gap+cw*(i%cols)+(cw-size)/2,top+(i/cols|0)*rh]));style.setProperty('--cell',cw+3+'px')
   field.layout({top:name.bottom+talk,bottom:top-8});const m=field.mac;Object.assign(bubble.el.style,{left:'50%',right:'',top:'',bottom:H-m.y+14+'px',translate:'-50%',maxWidth:Math.min(360,W-28)+'px'});bubble.el.className='bub down'
- }else{ // disks in a column on the left like files, me at the top right, the trash at the bottom right
+ }else{ // disks in a column on the left like files, about me at the top right
   field.layout();size=Math.max(low?46:58,Math.min(W*.052,88,H*.085));const disks=things.filter(d=>!d.kind),cell=Math.max(size+48,low?96:122),rh=size+label+(low?4:12),head=low?12:22,fit=Math.max(1,Math.floor((H-head-10)/rh)),rows=Math.ceil(disks.length/Math.ceil(disks.length/fit)),x0=low?6:14
   const step=Math.min(rh*1.1,(H-head-10)/rows);disks.forEach((d,i)=>home.set(d.id,[x0+(i/rows|0)*cell+(cell-size)/2,head+(i%rows)*step]))
-  for(const d of things)if(d.kind)home.set(d.id,[W-x0-(cell+size)/2,d.kind==='trash'?H-size-label-14:low?48:66]);style.setProperty('--cell',cell-4+'px')
+  for(const d of things)if(d.kind)home.set(d.id,[W-x0-(cell+size)/2,low?48:66]);style.setProperty('--cell',cell-4+'px')
   const m=field.mac,left=m.x+m.w+(low?16:30),room=W-left-cell-10;Object.assign(bubble.el.style,{left:left+'px',right:'',bottom:'',top:field.glass.y+(low?-6:4)+'px',translate:'',maxWidth:Math.max(low?170:190,Math.min(340,room))+'px'});bubble.el.className='bub'
  }
  style.setProperty('--s',size+'px');for(const d of things)lay(d);zoom(at==='world'?1:0)
@@ -65,7 +65,7 @@ async function fly(d,from,to,ms,lift,f=ease){const el=document.createElement('di
 async function feed(d,from){
  if(busy||at!=='desk')return;if(d.kind==='paper'){stop();lay(d);note('about');return read()}
  busy=true;if(off)power();const b=button(d),r=b.querySelector('.pic').getBoundingClientRect(),a=from||{x:r.left+r.width/2,y:r.top+r.height/2}
- if(d.kind!=='trash')b.classList.add('gone');stopTour();bubble.quiet();face.set('near')
+ b.classList.add('gone');stopTour();bubble.quiet();face.set('near')
  const got=import(new URL(`worlds/${d.world}/world.js`,import.meta.url).href).catch(e=>(console.error(e),null)),m=mouth()
  await fly(d,{...a,k:1,a:0},{x:m.x,y:m.y,k:m.w/size,a:84},720,46)
  lay(d);noise(.06,240,1,2);face.set('chew');const mod=await got;await wait(420);noise(.04,1400,.4)
@@ -158,6 +158,6 @@ addEventListener('popstate',async()=>{if(busy)return;quiet=true;try{await visit(
 let sizing;addEventListener('resize',()=>{layout();clearTimeout(sizing);sizing=setTimeout(layout,200)})
 set('desk');await document.fonts.load('64px Tanker').catch(()=>{});layout()
 const first=find(location.hash.slice(1))
-if(first){quiet=true;if(first.world){busy=true;current=first;if(first.kind!=='trash')button(first).classList.add('gone');screen.classList.add('showing');zoom(1);set('moving');await enter(first,await import(new URL(`worlds/${first.world}/world.js`,import.meta.url).href).catch(()=>({})));land()}else read();quiet=false}
+if(first){quiet=true;if(first.world){busy=true;current=first;button(first).classList.add('gone');screen.classList.add('showing');zoom(1);set('moving');await enter(first,await import(new URL(`worlds/${first.world}/world.js`,import.meta.url).href).catch(()=>({})));land()}else read();quiet=false}
 else if(!location.hash)setTimeout(()=>{if(at==='desk'&&!busy&&bubble.el.hidden)greet()},still?0:900)
 window.ready=true

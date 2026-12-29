@@ -1,5 +1,5 @@
 // Everything that lies on the desktop. Delete an entry here and its folder in worlds/, and it is gone from the whole site.
-// off:true hides a thing everywhere (for example the course, when it is over).
+// off:true hides a thing everywhere.
 // The desktop lays itself out for any number of things.
 // world = the folder in worlds/. art = the picture on the label, 160 x 100.
 const gh='https://github.com/EllypsisAI/'
