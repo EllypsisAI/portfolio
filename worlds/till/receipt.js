@@ -36,7 +36,7 @@ export function compose(c, W, cases, tail = 0) {
 
   if (c.id == 'start') {
     const cramped = tail && tail < 100
-    big('I don’t take AI’s word for it.', cramped ? 28 : W > 380 ? 46 : 40)
+    big('I don’t take AI’s word for it.', cramped ? 23 : W > 380 ? 46 : 40)
     if (!cramped) { y += 4; big('I built it and counted.', W > 380 ? 30 : 28, RED); y += 8 }
     if (!tail) { boxes(all, all, 0, true); para(`${all} things, one box each.`) }
   } else if (c.id == 'total') {

@@ -1,7 +1,10 @@
 // What the computer says on the desktop, and the page about me. The host says "Sewar" by name; the things on the desktop speak as me.
 export const words={
  mail:'hello@ellypsis.dk',
- greet:['Hello, stranger. This is Sewar Sidou’s computer. I’m the computer. Want the tour, or would you rather snoop?','Show me around','I’ll snoop'],
+ // the opening: a few short lines, then one button
+ opening:['Hi. I’m Sewar’s computer.','Sewar builds software that AI uses.','Feed me a disk, and we go inside.'],openingButton:'Show me',
+ start:['Start with this disk. Click it, or drag it to me.','Open it','I’ll look around'],
+ greet:['Hello again. Want the tour, or would you rather snoop?','Show me around','I’ll snoop'],
  snoop:'Help yourself. Drag something over to me, or click it. Poke me if you get lost.',
  next:'Next',open:'Open it',
  // one beat per thing. A thing that is switched off is skipped.

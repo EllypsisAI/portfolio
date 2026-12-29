@@ -38,6 +38,10 @@ body.drag,body.drag *{cursor:grabbing!important}
 #fly{position:fixed;z-index:6;left:0;top:0;pointer-events:none;will-change:transform}
 #fly img{width:100%;height:auto;display:block;filter:drop-shadow(0 14px 14px #0005)}
 
+/* the opening: the name first, then the things, then the buttons */
+#hello,header nav{transition:opacity .7s}
+[data-stage=veil] :is(#hello,.thing,nav),[data-stage=name] :is(.thing,nav),[data-stage=things] nav{opacity:0}
+
 /* the computer's screen, and whatever is in it */
 #screen{position:fixed;z-index:4;overflow:hidden;pointer-events:none}
 #face{position:absolute;inset:0;width:100%;height:100%;transition:opacity .3s}

@@ -2,7 +2,7 @@
 import {things as all} from './disks.js'
 import {makeField} from './field.js'
 import {makeFace} from './face.js'
-import {makeBubble,makeHost} from './host.js'
+import {makeBubble,makeHost,opening} from './host.js'
 import {words,about} from './words.js'
 const things=all.filter(d=>!d.off)
 const $=s=>document.querySelector(s),body=document.body,desk=$('#desk'),screen=$('#screen'),world=$('#world'),sheet=$('#sheet')
@@ -77,19 +77,20 @@ async function feed(d,from){
 const steady=()=>new Promise(r=>{const t0=performance.now();let last=t0,n=0;requestAnimationFrame(function f(t){n=t-last<24?n+1:0;last=t;n>=5||t-t0>1300?r():requestAnimationFrame(f)})})
 async function enter(d,mod){ // the world is built at full size first, then shrunk into the screen
  world.replaceChildren();world.style.transform='none';const room=document.createElement('div');room.style.cssText='position:absolute;inset:0';world.append(room);const root=room.attachShadow({mode:'open'})
- const guide=makeHost($('#guide'),{still}),speak=guide.say;let first=null;guide.say=(...a)=>{first=a};host={el:guide,go(){guide.say=speak;if(first)setTimeout(()=>host?.el===guide&&speak(...first),still?0:350)}}
- const ctx={host:guide,base:new URL(`worlds/${d.world}/`,import.meta.url).href,still,audio,eject,start:d.start||''}
+ const guide=makeHost($('#guide'),{still}),speak=guide.say;let first=null;guide.say=(...a)=>{first=a};host={el:guide,leave(){guide.remove()},go(){guide.say=speak;guide.land();if(first)setTimeout(()=>host?.el===guide&&speak(...first),still?0:350)}}
+ const ctx={host:guide,base:new URL(`worlds/${d.world}/`,import.meta.url).href,still,audio,eject,start:d.start||'',first:!heard.has(d.id)}
+ const open=guide.open;guide.open=(...a)=>{const o=open(...a);o.then(()=>heard.add(d.id));return o}
  try{close=await mod.default(root,ctx);await steady()}
  catch(e){console.error(e);close=null;root.innerHTML='<p style="color:#fff;font:600 18px Switzer,sans-serif;position:absolute;inset:0;display:grid;place-items:center;margin:0">I can’t read this one. Press Eject.</p>'}
  if(at!=='world')zoom(0)
 }
 function land(){zoom(1);field.hold=true;face.stop();set('world');screen.removeAttribute('aria-hidden');busy=false;host?.go();$('#eject').focus({preventScroll:true});note(current.id);document.title=current.title+' · Sewar Sidou'}
 async function eject(){
- if(busy||at!=='world')return;busy=true;set('moving');screen.setAttribute('aria-hidden','true');host?.el.remove();host=null;const d=current,b=button(d);field.hold=false;face.set('chew');face.go();note('')
+ if(busy||at!=='world')return;busy=true;set('moving');screen.setAttribute('aria-hidden','true');host?.leave();host=null;const d=current,b=button(d);field.hold=false;face.set('chew');face.go();note('')
  await run(1200,t=>zoom(1-ease(t)));screen.classList.remove('showing');await wait(260)
- try{close?.()}catch(e){console.error(e)}close=null;world.replaceChildren();current=null;zoom(0);face.set('wow');noise(.05,300,.9,2);set('desk')
+ try{close?.()}catch(e){console.error(e)}close=null;world.replaceChildren();$('#guide').replaceChildren();current=null;zoom(0);face.set('wow');noise(.05,300,.9,2);set('desk')
  const m=mouth(),h=home.get(d.id);await fly(d,{x:m.x,y:m.y,k:m.w/size,a:80},{x:h[0]+size/2,y:h[1]+size*.5,k:1,a:0},640,60)
- b.classList.remove('gone');face.set('happy',1500);busy=false;document.title='Sewar Sidou · work with AI';b.focus({preventScroll:true});seen.add(d.id);afterwards(d)
+ b.classList.remove('gone');face.set('happy',1500);busy=false;document.title='Sewar Sidou · work with AI';b.focus({preventScroll:true});if(!d.world||heard.has(d.id)){seen.add(d.id);afterwards(d)}
 }
 
 /* ---- picking things up: click feeds, dragging moves, and near the computer it eats ---- */
@@ -111,7 +112,7 @@ desk.addEventListener('dragstart',e=>e.preventDefault())
 /* ---- the computer and the table ---- */
 const say=(text,o)=>{if(at==='desk')bubble.say(text,o)}
 /* the tour: the computer looks at one thing at a time and says why it is here */
-let touring=-1,gaze=null;const seen=new Set
+let touring=-1,gaze=null;const seen=new Set,heard=new Set
 function stopTour(){touring=-1;gaze=null;body.classList.remove('tour');desk.querySelector('.lit')?.classList.remove('lit')}
 const look=el=>{const r=el.getBoundingClientRect(),g=field.glass;gaze=[clamp((r.left+r.width/2-g.x-g.w/2)/(innerWidth*.3),-1,1),clamp((r.top-g.y)/(innerHeight*.35),-1,1)];face.look(...gaze)}
 const stop=()=>{stopTour();bubble.quiet()},ask=(text,yes,no)=>say(text,{buttons:[yes,no||{label:words.notnow,do:stop}]}),focusBubble=()=>bubble.el.querySelector('button')?.focus({preventScroll:true})
@@ -124,7 +125,7 @@ const greet=()=>ask(words.greet[0],{label:words.greet[1],do:()=>tour()},{label:w
 function afterwards(d){const left=things.filter(x=>!seen.has(x.id)),own=words.after[d.id],[text,to,label]=own&&left.some(x=>x.id===own[1])?own:left.length?[words.another[0],left[0].id,words.another[1]]:[words.end[0]]
  face.set('happy',1200);setTimeout(()=>{if(at!=='desk'||busy||sheet.open)return
   if(to)ask(text,{label,do:()=>feed(find(to))});else ask(text,{label:words.end[1],do:()=>{location.href='mailto:'+words.mail}},{label:words.end[2],do:stop})},still?0:700)}
-let failed=null,poke=0,quietSince=performance.now(),idle=0
+let veil=null,failed=null,poke=0,quietSince=performance.now(),idle=0
 function power(){off=!off;face.rest=off?'off':field.night?'sleep':'idle';face.set(face.rest);noise(.05,1800,.6);off?say(words.off):bubble.quiet()}
 function type(x,y){field.key(x,y);const n=field.plant();noise(.035,1500+Math.random()*900,.7,2);face.set(n%10===0?'happy':'idle',900);if(n===1||n%10===0)say(n===1?words.flower:words.flowers.replace('*',n))}
 $('#spotScreen').onclick=$('#spotDrive').onclick=()=>{if(off)return power();if(!bubble.el.hidden)return bubble.quiet();if(!poke++)return greet();say(words.poke[(poke-2)%words.poke.length])}
@@ -136,8 +137,19 @@ for(const t of['pointermove','keydown','pointerdown'])addEventListener(t,()=>qui
 setInterval(()=>{if(at==='desk'&&!busy&&!off&&!field.night&&!sheet.open&&bubble.el.hidden&&performance.now()-quietSince>24000){quietSince=performance.now();say(words.idle[idle++%words.idle.length])}},2000)
 addEventListener('keydown',e=>{
  if(sheet.open||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return
- if(e.key==='Escape'){if(at==='world')eject();else{stopTour();bubble.quiet()}return}
- if(at==='desk'&&!busy&&e.key.length===1&&!(e.key===' '&&document.activeElement!==body)){e.preventDefault();type()}})
+ if(e.key==='Escape'){if(veil)return veil.lift(reveal);if(at==='world')eject();else{stopTour();bubble.quiet()}return}
+ if(at==='desk'&&!busy&&!veil&&e.key.length===1&&!(e.key===' '&&document.activeElement!==body)){e.preventDefault();type()}})
+
+/* ---- the opening: the parts arrive in the order they are needed ---- */
+function begin(){
+ body.dataset.stage='veil';for(const e of [desk,$('#spots'),$('header')])e.inert=true
+ veil=opening(body,{lines:words.opening,buttons:[{label:words.openingButton,do:reveal}],still,to:()=>field.glass});veil.el.style.position='fixed'}
+async function reveal(){
+ await wait(650);body.dataset.stage='name';await wait(750);veil=null
+ desk.querySelectorAll('.thing').forEach((b,i)=>still||b.animate([{opacity:0,scale:.7,translate:'0 14px'},{opacity:1,scale:1,translate:'0 0'}],{duration:520,delay:i*230,easing:'cubic-bezier(.2,1.2,.4,1)',fill:'backwards'}))
+ body.dataset.stage='things';for(const e of [desk,$('#spots'),$('header')])e.inert=false;await wait(things.length*230+450)
+ delete body.dataset.stage;if(at!=='desk'||busy||held||sheet.open||!bubble.el.hidden)return
+ const b=button(find(words.first));body.classList.add('tour');look(b);b.classList.add('lit');ask(words.start[0],{label:words.start[1],do:()=>feed(find(words.first))},{label:words.start[2],do:()=>{stopTour();say(words.snoop)}})}
 
 /* ---- all work, about ---- */
 const link=([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${esc(t)}</a>`
@@ -159,5 +171,5 @@ let sizing;addEventListener('resize',()=>{layout();clearTimeout(sizing);sizing=s
 set('desk');await document.fonts.load('64px Tanker').catch(()=>{});layout()
 const first=find(location.hash.slice(1))
 if(first){quiet=true;if(first.world){busy=true;current=first;button(first).classList.add('gone');screen.classList.add('showing');zoom(1);set('moving');await enter(first,await import(new URL(`worlds/${first.world}/world.js`,import.meta.url).href).catch(()=>({})));land()}else read();quiet=false}
-else if(!location.hash)setTimeout(()=>{if(at==='desk'&&!busy&&bubble.el.hidden)greet()},still?0:900)
+else begin()
 window.ready=true

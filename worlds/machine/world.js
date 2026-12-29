@@ -121,8 +121,9 @@ export default async function(root,ctx){
  // a question comes in; the first time, the names light up one breath later
  const ask=()=>guard(async()=>{const wait=clock(),q=QS[qi];if(!q)return wake();answering=null;far.className='far near';far.innerHTML=`<div class="in">${scenes[q.tool]||''}</div>`;waveT=now
   count.textContent=`${qi+1} of ${QS.length}`;clean();speak(q.ask,{focus:'h'})
-  if(!qi)host.say('You’re the AI now. You can’t see. You get a question and some names. Pick one, and you get to read what it does.',{keep:true});else host.quiet()
-  if(W0.classList.contains('nameless')){await wait(1.1);W0.classList.remove('nameless');G.forEach((g,i)=>later(i*.05,()=>ring(g.T[g.d.n>>1],-3,.03)));await wait(.3)}
+  host.quiet()
+  if(W0.classList.contains('nameless')){await wait(2);W0.classList.remove('nameless');G.forEach((g,i)=>later(i*.05,()=>ring(g.T[g.d.n>>1],-3,.03)));await wait(1.1)}
+  if(!qi)host.say('A question came in. Which one of these would know? Pick a name.',{keep:true})
   host.help(()=>host.say(hint()));W0.classList.remove('busy');asking=true;still()})
  const clean=()=>G.forEach(g=>{g.b.classList.remove('no','on');g.b.removeAttribute('aria-disabled')})
  // what to do now, in words: the right name, the right value, or Send
@@ -250,7 +251,8 @@ export default async function(root,ctx){
  W0.dataset.world='light';on(window,'resize',layout);const ro=new ResizeObserver(layout);ro.observe(W0);layout()
  const mo=new MutationObserver(()=>{if(mode!=='intro')layout()});if(hel){const b=hel.querySelector('.bub');b&&mo.observe(b,{attributes:true,attributeFilter:['hidden']});b&&ro.observe(b)}
  const mi=new MutationObserver(()=>{hang.inert=!intro.hidden});mi.observe(intro,{attributes:true});hang.inert=!ctx.still
- if(ctx.still)wake();else{const t=`You use an app by looking at it. An AI can’t. So what does an app for an AI look like? Close your eyes and try one.`;host.say(t,{keep:true});host.help(t)}
+ if(host.open&&ctx.first!==false){intro.style.visibility='hidden';host.open(['Some apps have no screen.','Their user is an AI. It can’t see, it can only read.','For the next minute, that’s you.'],[{label:'Close your eyes',do:start},{label:'Skip to the explanation',do:wake}])}
+ else if(ctx.still)wake();else{const t=`You use an app by looking at it. An AI can’t. So what does an app for an AI look like? Close your eyes and try one.`;host.say(t,{keep:true});host.help(t)}
  raf=requestAnimationFrame(step)
  return()=>{dead=true;token++;cancelAnimationFrame(raf);off.abort();ro.disconnect();mo.disconnect();mi.disconnect();waiters=[];if(bus){try{bus.gain.setTargetAtTime(0,bus.context.currentTime,.03);const b=bus;setTimeout(()=>b.disconnect(),200)}catch{}}sky?.end();W0.remove();css.remove();document.fonts.delete(mono)}
 }

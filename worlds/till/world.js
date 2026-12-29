@@ -3,8 +3,8 @@ import { compose } from './receipt.js'
 import { engine, loft, bevel, keycap, knob, saw, mul, move, rotX, rotZ, rgb } from './gl.js'
 import { sounds } from './sound.js'
 
-const C = { table: '#ffc31a', body: '#ce2c18', dark: '#6d1023', tray: '#4f0a1a', pink: '#ffbccb', white: '#fff5f3', blue: '#2433e0', ink: '#3a0a18', paper: '#fffaf8', steel: '#c9c4cc' }
-const TONE = { test: [C.pink, C.ink], made: [C.white, C.ink], lead: [C.table, C.ink], total: [C.blue, '#fff'] }
+const C = { table: '#e6d8c0', body: '#c4402c', dark: '#8b2a20', tray: '#7a231b', pink: '#f0c3ba', white: '#f4ebdd', yellow: '#f0b93a', blue: '#2f3f8f', ink: '#3a1512', paper: '#fdf9f1', steel: '#b9b2a8' }
+const TONE = { test: [C.pink, C.ink], made: [C.white, C.ink], lead: [C.yellow, C.ink], total: [C.blue, '#fff'] }
 const HOT = '1234567890abcdefg'
 const SL = 34 // distance from the slot up to the line being printed
 
@@ -37,13 +37,13 @@ export default async function (root, ctx) {
     if (!hostCss) return; guide.el.classList.add('till'); guide.el.append(hostCss)
     const btns = short ? 0 : 1
     hostCss.textContent = land
-      ? `.host.till .bub{display:flex;align-items:center;gap:14px;max-width:${short ? W - 190 : Math.max(250, w - 96)}px;padding:${short ? 7 : 11}px 16px}.host.till .bub p{flex:1 1 auto}.host.till .bub div{flex:none;flex-direction:${btns ? 'column' : 'row'};margin:0}.host.till .bub button{min-height:44px}`
-      : `.host.till{width:100vw;flex-direction:column-reverse;align-items:center;gap:12px}.host.till .bub{max-width:min(420px,calc(100vw - 28px))}.host.till .bub::after{left:calc(50% - 8px);bottom:-9px;rotate:-45deg}.host.till .bub button{min-height:44px}`
+      ? `.host.till .bub{display:flex;align-items:center;gap:14px;max-width:${short ? W - 190 : 420}px;padding:${short ? 7 : 11}px 16px}.host.till .bub p{flex:1 1 auto}.host.till .bub div{flex:none;flex-direction:${btns ? 'column' : 'row'};margin:0}.host.till .bub button{min-height:44px}`
+      : `.host.till{width:100vw;flex-direction:column-reverse;align-items:center;gap:12px}.host.till .bub{max-width:min(420px,calc(100vw - 28px))}.host.till .bub button{min-height:44px}`
   }
 
   // ---- state
   let W, H, G, dpr, raf = 0, last = 0
-  let tape = [], T = 0, feed = 0, goal = null, vel = 0, job = null, falling = [], tilt = 0, tiltGoal = 0, busy = null, hover = null, first = true, seed = 1, spin = 0, headX = 0, sink = 0, sun = [0, 0], sunGoal = [0, 0], pan = 0, panGoal = 0, touched = false, spoke = {}
+  let tape = [], T = 0, feed = 0, goal = null, vel = 0, job = null, falling = [], tilt = 0, tiltGoal = 0, busy = null, hover = null, first = true, seed = 1, spin = 0, headX = 0, sink = 0, sun = [0, 0], sunGoal = [0, 0], pan = 0, panGoal = 0, touched = false, ready = false, spoke = {}
   const tests = cases.filter(c => c.tone == 'test'), made = cases.filter(c => c.tone == 'made')
   const keys = [...[...tests, ...made].map((c, i) => ({ c, hot: HOT[i], label: c.key.split('|'), say: `${c.key.replace('|', ' ')}. ${c.tone == 'test' ? 'Tested and counted' : 'Built'}`, tone: c.tone })),
     { c: { id: 'total' }, hot: '=', label: ['Grand total'], say: 'Grand total, everything on one receipt', tone: 'total' }]
@@ -69,16 +69,19 @@ export default async function (root, ctx) {
     W = box.clientWidth; H = box.clientHeight; if (!W || !H) return
     dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr
     const land = W > H * 1.05, n = keys.length, tall = H > 560
-    const hs = land ? 58 : 34, th = (land ? 21 : 20) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), D = Math.max(1300, Math.hypot(W, H) * 1.65)
-    const pw = Math.round(land ? Math.max(296, Math.min(W > 1700 ? 540 : 480, W * .345)) : Math.min(W - 24, 460))
+    const hs = land ? 58 : 34, th = (land ? tall ? 11 : 14 : 13) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), D = Math.max(1500, Math.hypot(W, H) * 2.1)
+    // the calculator is an object on a table: B = its edges on screen, with room around it
+    const big0 = land && tall, bw0 = big0 ? Math.min(W * .75, H * 1.42, 1280) : W - 16, bh0 = big0 ? Math.min(H * .7, bw0 * .62) : 0
+    const B = big0 ? { l: (W - bw0) / 2, r: (W + bw0) / 2, t: H * .54 - bh0 / 2, b: H * .54 + bh0 / 2 } : { l: 8, r: W - 8, t: land ? 8 : 54, b: H - 8 }, pad = big0 ? Math.round(bw0 * .045) : land ? 16 : 10
+    const pw = Math.round(land ? big0 ? Math.max(300, Math.min(470, bw0 * .35)) : Math.max(300, W * .345) : Math.min(W - 44, 460))
     const hv = land ? (tall ? 74 : 58) : 60
     const n1 = tests.length, n2 = made.length + 1, short = land && !tall
     // two groups on one grid: the first key and the total grow to fill what is left over
     const fit = (w, h, min) => { let best = 1e9, c = 3; for (let q = 3; q <= 6; q++) { const r = Math.ceil(n1 / q) * 1.15 + Math.ceil(n2 / q), cw = w / q, m = Math.abs(Math.log(cw / (h / r) / 1.35)) + (cw < min ? 5 : 0); if (m < best) { best = m; c = q } } return c }
     const lab = land ? (tall ? 38 : 27) : 29, m = land ? (tall ? 13 : 7) : 6
-    const colsP = fit(W - 28, 250, 76), rowsP = Math.ceil(n1 / colsP) + Math.ceil(n2 / colsP), kpH = land ? 0 : Math.min(rowsP * (W > 600 ? 96 : 60), Math.max(rowsP * 47, H * .34)) + 2 * lab + 4 * m + 16
-    const slotY = Math.round(land ? H - hv - 12 : H - kpH - hv - 2), left = land ? Math.round(W > 1240 ? Math.max(150, W * .115) : W > 900 ? 78 : 62) : Math.round((W - pw) / 2)
-    const pcx = left + pw / 2 - W / 2, yTop = short ? 104 : land ? (left > 146 ? 58 : 88) : H < 700 ? 88 : 96, strip = short ? 72 : 134
+    const colsP = fit(W - 48, 250, 72), rowsP = Math.ceil(n1 / colsP) + Math.ceil(n2 / colsP), kpH = land ? 0 : Math.min(rowsP * (W > 600 ? 96 : 60), Math.max(rowsP * 47, H * .34)) + 2 * lab + 4 * m + 16
+    const slotY = Math.round(land ? B.b - hv - (big0 ? pad * .55 : 8) : H - kpH - hv - 12), left = land ? Math.round(B.l + pad + (big0 ? 34 : 30)) : Math.round((W - pw) / 2)
+    const pcx = left + pw / 2 - W / 2, yTop = short ? 62 : land ? Math.max(24, B.t - H * .1) : H < 700 ? 126 : 142, strip = short ? 72 : 0
     const ys0 = H / 2 - slotY - hs * s, panMax = land ? 0 : Math.max(0, H - hv - 32 - slotY); let ys = ys0; const zs = -hs * c - 12
     const pr = (u, v, w) => { const Z = zs - v * s + w * c, k = D / (D - Z); return [W / 2 + u * k, H / 2 - (ys + v * c + w * s) * k, k] }
     const uv = (x, y, w) => { const q = H / 2 - y, v = (q * (D - zs - w * c) - D * (ys + w * s)) / (c * D - q * s); return [(x - W / 2) / pr(0, v, w)[2], v] }
@@ -92,8 +95,8 @@ export default async function (root, ctx) {
     pc.width = pw * dpr; pc.height = canvasH * dpr
 
     // screen areas: keys, name plate, little display
-    const mx = land ? 18 : 5, kx0 = land ? left + pw + (W > 1100 ? 96 : 84) : 14, kx1 = W - (land ? (W > 1100 ? 62 : 40) : 14)
-    const ky0 = land ? strip + 4 : slotY + hv + 8, ky1 = H - (land ? (tall ? 26 : 10) : 12)
+    const kx0 = land ? left + pw + (big0 ? 34 + pad : 58) : B.l + 16, kx1 = B.r - (land ? big0 ? pad : 20 : 16)
+    const ky0 = land ? big0 ? B.t + pad * .5 : strip + 4 : slotY + hv + 8, ky1 = B.b - (big0 ? pad * .7 : land ? 12 : 12)
     const kz0 = land ? (tall ? 34 : 18) : 16, [a0, vb] = uv(kx0, ky1, kz0), [a1, vt] = uv(kx0, ky0, 0), [b0] = uv(kx1, ky1, kz0), [b1] = uv(kx1, ky0, 0), uL = Math.max(a0, a1), uR = Math.min(b0, b1)
     const cols = land ? fit(uR - uL, vt - vb - 2 * lab - 4 * m, 74) : colsP, r1 = Math.ceil(n1 / cols), r2 = Math.ceil(n2 / cols)
     const gap = land && tall ? Math.max(7, Math.min(12, (uR - uL) / cols * .08)) : 6, cw = (uR - uL - gap * (cols - 1)) / cols, ch = (vt - vb - 9 - 2 * lab - 4 * m - gap * (r1 + r2 - 2)) / (r1 * 1.15 + r2), kz = Math.max(14, Math.min(36, ch * .28))
@@ -114,74 +117,71 @@ export default async function (root, ctx) {
       })
       P.pt = yTop + 26; paperEl.style.cssText = `left:${left}px;top:${P.pt}px;width:${pw}px;height:${P.slotY - 48 - P.pt}px`
       for (const o of things) if (o.m && !o.fixed && !o.paper) o.m[13] = (o.y0 ??= o.m[13]) - d
-      if (guide) { if (land) guide.place('top-right', short ? 14 : W > 1100 ? 56 : 34, short ? 9 : 14); else guide.place('bottom-left', 0, H - P.slotY - hv + 5) }
+      if (guide) { if (land) guide.place('top-right', short ? 14 : 24, short ? 9 : 20); else guide.place('bottom-left', 0, H - P.slotY - hv + 5) }
     }
     if (!E) all.forEach(k => k.b.textContent = k.label.join(' '))
     hostStyle(land, short, kx1 - kx0, W)
     if (E) {
       const at = (u, v, w) => mul(deck, move(u, v, w)), add = o => (things.push(o), o)
-      const [tl, tv] = uv(mx, land ? 12 : -80 - panMax, 0), [tr] = uv(W - mx, land ? 12 : -80 - panMax, 0), bv = uv(0, H + 160, 0)[1]
+      const [tl, tv] = uv(B.l, B.t, 0), [tr] = uv(B.r, B.t, 0), bv = uv(0, B.b, 0)[1]
       const quad = { v: new Float32Array([-1, -1, 0, 0, 0, 1, 0, 0, 1, -1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, -1, 1, 0, 0, 0, 1, 0, 1]), ix: new Uint16Array([0, 1, 2, 0, 2, 3]) }
       const plate = (w, h) => { const q = { v: quad.v.slice(), ix: quad.ix }; for (let i = 0; i < 4; i++) { q.v[i * 8] *= w / 2; q.v[i * 8 + 1] *= h / 2 } return mk(q) }
-      add({ mesh: plate(W * 4, H * 4), m: at(0, 0, -74), col: rgb(C.table), gloss: .12, cast: false })
-      add({ mesh: mk(loft(tr - tl, tv - bv, land ? 54 : 34, bevel(-74, 0, 20), 12)), m: at((tl + tr) / 2, (tv + bv) / 2, 0), col: rgb(C.body), gloss: .08 })
+      add({ mesh: plate(W * 4, H * 4), m: at(0, 0, -74), col: rgb(C.table), gloss: 0, rough: 1.15, size: 1.4, cast: false })
+      add({ mesh: mk(loft(tr - tl, tv - bv, big0 ? 46 : 26, bevel(-74, 0, 16), 12)), m: at((tl + tr) / 2, (tv + bv) / 2, 0), col: rgb(C.body), gloss: .06, rough: 1.2 })
       // a tray for each group, with the shade of every key baked in
       const tw = uR - uL + m * 2, tu = (uL + uR) / 2, tr2 = Math.min(30, lead.r + m)
       for (const { list, y0, y1 } of groups) {
         const thh = y1 - y0 + m * 2, tvv = (y0 + y1) / 2
-        add({ mesh: mk(loft(tw + 14, thh + 14, tr2 + 7, [[0, 0], [.6, 3], [2, 5.4], [4.4, 6], [6, 4.5], [7.5, 1.5], [8, 1.2]], 10)), m: at(tu, tvv, 0), col: rgb(C.body), gloss: .8 })
+        add({ mesh: mk(loft(tw + 14, thh + 14, tr2 + 7, [[0, 0], [.6, 3], [2, 5.4], [4.4, 6], [6, 4.5], [7.5, 1.5], [8, 1.2]], 10)), m: at(tu, tvv, 0), col: rgb(C.body), gloss: .06 })
         const tc = document.createElement('canvas'), q = .5; tc.width = tw * q; tc.height = thh * q; const g = tc.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, tc.width, tc.height)
         g.shadowColor = 'rgba(30,0,10,.9)'; g.fillStyle = '#5a4048'; for (const blur of [4, 11]) { g.shadowBlur = blur; for (const k of list) { g.beginPath(); g.roundRect((k.u - k.w / 2 - tu + tw / 2) * q, (thh / 2 - (k.y - tvv) - k.h / 2) * q, k.w * q, k.h * q, k.r * q); g.fill() } }
-        add({ mesh: mk(loft(tw, thh, tr2, [[0, 1.6], [.1, 1.7], [2, 1.7]], 10)), m: at(tu, tvv, 0), col: rgb(C.tray), mode: 3, tex: tex(tc), gloss: .35 })
+        add({ mesh: mk(loft(tw, thh, tr2, [[0, 1.6], [.1, 1.7], [2, 1.7]], 10)), m: at(tu, tvv, 0), col: rgb(C.tray), mode: 3, tex: tex(tc), gloss: .03 })
       }
       // housing, slot, tear edge, head
       const hw = pw + (land ? 66 : 14), hd = hv + 30, hc = -hv + hd / 2 - 2
-      add({ mesh: mk(loft(hw, hd, 17, bevel(0, hs, 11, 2), 8)), m: at(pcx, hc, 0), col: rgb(C.dark), gloss: .4 })
+      add({ mesh: mk(loft(hw, hd, 17, bevel(0, hs, 11, 2), 8)), m: at(pcx, hc, 0), col: rgb(C.dark), gloss: .08 })
       add({ mesh: mk(loft(pw + 14, 15, 6, [[0, hs + .5], [.1, hs + .6]])), m: at(pcx, 4, 0), col: rgb('#1c0209'), gloss: 0, cast: false })
-      if (land) for (const d of [1, -1]) { const x = pcx + d * hw / 2; P['k' + d] = add({ mesh: mk(knob(Math.min(30, hs * .54), 24, 22)), m: null, col: rgb(C.pink), gloss: .7, at: [x, hc + 2, hs * .5], d }) }
-      P.saw = add({ mesh: mk(saw(pw + 6, 8, 7)), m: move(pcx, P.base + 1, 5), col: rgb(C.steel), gloss: .9, cast: false })
-      add({ mesh: mk(loft(pw + 6, 9, 2, [[0, 0], [.4, 5]])), m: move(pcx, P.base - 3, 0), col: rgb(C.steel), gloss: 1 })
-      P.head = add({ mesh: mk(loft(58, 27, 6, bevel(0, 17, 5))), m: null, col: rgb(C.blue), gloss: .9 })
+      if (land) for (const d of [1, -1]) { const x = pcx + d * hw / 2; P['k' + d] = add({ mesh: mk(knob(Math.min(30, hs * .54), 24, 22)), m: null, col: rgb(C.pink), gloss: .1, at: [x, hc + 2, hs * .5], d }) }
+      P.saw = add({ mesh: mk(saw(pw + 6, 8, 7)), m: move(pcx, P.base + 1, 5), col: rgb(C.steel), gloss: .3, rough: .4, cast: false })
+      add({ mesh: mk(loft(pw + 6, 9, 2, [[0, 0], [.4, 5]])), m: move(pcx, P.base - 3, 0), col: rgb(C.steel), gloss: .3, rough: .4 })
+      P.head = add({ mesh: mk(loft(58, 27, 6, bevel(0, 17, 5))), m: null, col: rgb(C.blue), gloss: .15 })
       // name plate and display
       const ink = (x0, x1, y0, y1, w, fn, o) => { const [l, vB] = uv(x0, y1, w), [r] = uv(x1, y1, w), vT = uv(x0, y0, w)[1], c = document.createElement('canvas'); c.width = (x1 - x0) * dpr; c.height = (y1 - y0) * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); fn(g, x1 - x0, y1 - y0); return { l, r, vB, vT, c, u: (l + r) / 2, v: (vB + vT) / 2, w: r - l, h: vT - vB } }
       // painted on the body: the name of the course, and a word above each group
-      const F = px => `400 ${px}px Tanker, Impact, sans-serif`, big = land && tall, nx0 = big ? left : 104, nx1 = big ? left + pw : W - 14, ny = big ? yTop + (H > 760 ? 44 : 14) : 14
+      const F = px => `400 ${px}px Tanker, Impact, sans-serif`, big = big0, nx0 = big ? left : B.l + 14, nx1 = big ? left + pw : B.r - 14, small = H < 760, ny = big ? B.t + pad * (small ? .45 : .8) : B.t + 10
       const pl = short ? null : ink(nx0, nx1, ny, ny + (big ? pw * .42 : 40), 1, (g, w, h) => {
         g.fillStyle = '#fff'
-        if (big) { const px = pw * .155; g.font = F(px); g.fillText('AI in Accounting', 0, px * .8); g.fillText('and Business', 0, px * 1.74); const sub = 'A course at the University of Southern Denmark', S = n => g.font = `600 ${n}px Switzer, Arial, sans-serif`; S(100); S(Math.min(20, (w - 6) / g.measureText(sub).width * 100)); g.fillText(sub, 1, px * 1.74 + 34) } // measured in the font that is really there, so it always fits
-        else { g.font = F(100); const px = Math.min(27, w / g.measureText('AI in Accounting and Business').width * 98); g.font = F(px); g.textAlign = 'right'; g.fillText('AI in Accounting and Business', w, 27) }
+        if (big) { const px = pw * (small ? .122 : .155); g.font = F(px); g.fillText('AI in Accounting', 0, px * .8); g.fillText('and Business', 0, px * 1.74); if (small) return; const sub = 'A course at the University of Southern Denmark', S = n => g.font = `600 ${n}px Switzer, Arial, sans-serif`; S(100); S(Math.min(20, (w - 6) / g.measureText(sub).width * 100)); g.fillText(sub, 1, px * 1.74 + 34) } // measured in the font that is really there, so it always fits
+        else { g.font = F(100); const px = Math.min(27, w / g.measureText('AI in Accounting and Business').width * 98); g.font = F(px); g.textAlign = 'center'; g.fillText('AI in Accounting and Business', w / 2, 27) }
       })
       for (const { name, top } of groups) { const px = land ? (tall ? 25 : 18) : 19, w = 260, h = lab - 8, c = document.createElement('canvas'); c.width = w * dpr; c.height = h * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); g.fillStyle = '#fff'; g.font = F(px); g.fillText(name, 2, h * .5 + px * .36); add({ mesh: plate(w, h), m: at(uL + w / 2 - m * .5, top - h / 2, .9), col: rgb(C.body), mode: 1, tex: tex(c), gloss: .08, cast: false }) }
-      if (pl) add({ mesh: plate(pl.w, pl.h), fixed: true, m: at(pl.u, pl.v, .8), col: rgb(C.body), mode: 1, tex: tex(pl.c), gloss: .08, cast: false })
+      if (pl) add({ mesh: plate(pl.w, pl.h), m: at(pl.u, pl.v, .8), col: rgb(C.body), mode: 1, tex: tex(pl.c), gloss: .08, cast: false })
       // keys: one letter size for all, the biggest that fits the longest word
-      { const g = pg; g.font = '400 100px Tanker, Impact, sans-serif'; P.px = Math.min(P.land ? 46 : 30, ...keys.filter(k => k != lead && k.tone != 'total').map(k => Math.min((k.w - (k.w > 100 ? 32 : 14)) / Math.max(...k.label.map(t => g.measureText(t).width)) * 100, (k.h - (k.h > 92 ? 56 : 14)) / k.label.length / .92))) }
-      const shapes = new Map(); all.forEach(k => { const id = [k.w, k.h, k.kz].map(Math.round) + ''; if (!shapes.has(id)) shapes.set(id, mk(k.tool ? loft(k.w, k.h, k.r, bevel(0, k.kz, 5, 1)) : keycap(k.w, k.h, k.r, k.kz))); k.o = add({ mesh: shapes.get(id), m: null, col: rgb(k.tool ? C.white : TONE[tone(k)][0]), mode: 1, gloss: k.tool ? .25 : .62, tex: null }); cap(k) })
+      { const g = pg; g.font = '400 100px Tanker, Impact, sans-serif'; P.px = Math.min(P.land ? 46 : 30, ...keys.filter(k => k != lead && k.tone != 'total').map(k => Math.min((k.w - (k.w > 100 ? 30 : 14)) / Math.max(...k.label.map(t => g.measureText(t).width)) * 100, (k.h - (k.h > 92 ? 40 : 14)) / k.label.length / .92))) }
+      const shapes = new Map(); all.forEach(k => { const id = [k.w, k.h, k.kz].map(Math.round) + ''; if (!shapes.has(id)) shapes.set(id, mk(k.tool ? loft(k.w, k.h, k.r, bevel(0, k.kz, 5, 1)) : keycap(k.w, k.h, k.r, k.kz))); k.o = add({ mesh: shapes.get(id), m: null, col: rgb(k.tool ? C.white : TONE[tone(k)][0]), mode: 1, gloss: k.tool ? .05 : .09, rough: .8, tex: null }); cap(k) })
       if (!paperMesh) { paperMesh = E.mesh({ v: PV, ix: PI }, true); paperTex = E.tex(pc, null, false) }
-      add({ mesh: paperMesh, m: move(0, 0, 0), col: rgb(C.paper), mode: 2, tex: paperTex, gloss: .03, paper: true })
+      add({ mesh: paperMesh, m: move(0, 0, 0), col: rgb(C.paper), mode: 2, tex: paperTex, gloss: 0, rough: .35, paper: true })
       const LR = Math.hypot(W, H) * .56 + 60; P.LR = LR
     } else { paperEl.prepend(pc) }
 
     if (!keepW) { let y = LEAD(); tape.forEach(x => { x.m = compose(x.c, pw, cases, tail(x.c)); x.img = null; x.y = y; x.end = y + x.m.body; y += x.m.h; links(x) }); if (tape.length) { T = y; feed = Math.min(feed, T) } }
     job && finish(); if (P.land) pan = panGoal = 0; P.slide(); feed = Math.max(lo(), Math.min(T, feed)); kick()
   }
-  const tone = k => k == lead && first ? 'lead' : k.tone
+  const tone = k => k == lead && first && ready ? 'lead' : k.tone
   // upright, the computer sits on the machine and talks over the lower end of the paper, so that end stays blank
-  const tail = c => P.land ? 0 : c.id == 'start' ? (H < 700 ? 24 : 150) : c.id == 'total' ? 170 : 0
+  const tail = c => P.land ? 0 : c.id == 'start' ? (H < 700 ? 24 : 0) : c.id == 'total' ? 170 : 0
   const LEAD = () => E ? 84 : 24
   const lo = () => Math.min(T, P.flatMax - SL + 40)
 
-  // the words on a key cap; the small box is filled once the key has been printed
+  // the words on a key cap; a short line appears once the key has been printed
   function cap(k) {
     const c = document.createElement('canvas'), w = k.w, h = k.h, col = k.tool ? (k.more ? '#fff' : C.ink) : TONE[tone(k)][1]; c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr)
     const g = c.getContext('2d'); g.scale(dpr, dpr); g.fillStyle = g.strokeStyle = col; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
-    const invite = k == lead && first, L = !k.tool && w > h * 2.1 && (k == lead || k.tone == 'total') ? [k.label.join(' ')] : k.tone == 'total' ? k.label[0].split(' ') : k.label, corner = !k.tool && h > 92 && w > 84, room = h - (corner ? 34 : 14), top = corner ? 26 : 7
+    const invite = k == lead && first && ready, L = !k.tool && w > h * 2.1 && (k == lead || k.tone == 'total') ? [k.label.join(' ')] : k.tone == 'total' ? k.label[0].split(' ') : k.label, top = 7
     const wideKey = !k.tool && (k == lead || k.tone == 'total') && L.length == 1; let px = k.tool ? 21 : wideKey ? Math.min(P.px * 1.3, h * (invite ? .36 : .42)) : P.px; const F = () => g.font = `400 ${px}px Tanker, Impact, sans-serif`; F()
-    const wide = Math.max(...L.map(t => g.measureText(t).width)); const roomW = w - (corner ? 32 : 14); if (wide > roomW) { px *= roomW / wide; F() }
-    const lh = px * .92, y0 = top + (h - top - (corner ? 8 : 7) - (invite ? 22 : 0) - lh * L.length) / 2 + px * .75; L.forEach((t, i) => g.fillText(t, w / 2, y0 + i * lh)); if (invite) { const f = g.font; g.font = '600 16px Switzer, Arial, sans-serif'; g.fillText('Start here', w / 2, y0 + (L.length - 1) * lh + 24); g.font = f }
-    if (corner) {
-      const m = 20, b = 11; g.lineWidth = 1.6; if (k.done) g.fillRect(m, m, b, b); else g.strokeRect(m + .8, m + .8, b - 1.6, b - 1.6)
-      if (matchMedia('(hover:hover)').matches) { g.font = '600 14px Switzer, Arial, sans-serif'; g.textAlign = 'right'; g.fillText(k.hot.toUpperCase(), w - m, m + 11) }
-    } else if (k.done) { g.fillRect(w / 2 - 8, h - 9, 16, 3) }
+    const wide = Math.max(...L.map(t => g.measureText(t).width)); const roomW = w - (w > 100 ? 26 : 14); if (wide > roomW) { px *= roomW / wide; F() }
+    const lh = px * .92, y0 = top + (h - top - 7 - (invite ? 22 : 0) - lh * L.length) / 2 + px * .75; L.forEach((t, i) => g.fillText(t, w / 2, y0 + i * lh)); if (invite) { const f = g.font; g.font = '600 16px Switzer, Arial, sans-serif'; g.fillText('Start here', w / 2, y0 + (L.length - 1) * lh + 24); g.font = f }
+    if (k.done) { g.beginPath(); g.roundRect(w / 2 - 12, h - (h > 92 ? 17 : 8), 24, 4, 2); g.fill() } // printed
     if (E) { k.o.tex = E.tex(c, k.t && E.gl.isTexture(k.t) ? k.t : null); k.t = k.o.tex; k.o.col = rgb(k.tool ? (k.more ? C.blue : C.white) : TONE[tone(k)][0]) }
   }
 
@@ -225,7 +225,7 @@ export default async function (root, ctx) {
   let last1 = null
   const press = k => { tap(k); act(k) }
   const total = keys.at(-1), left1 = () => keys.filter(k => !k.done && k != total).length
-  function intro() { if (!P.land && H < 700) return guide?.say('Sewar’s course, as a calculator. Each key prints one result.', { keep: true }); guide?.say('This is Sewar’s course, turned into a calculator. Each key prints what one test or build came to.', { buttons: [{ label: 'Print the first', do: () => press(lead) }] }) }
+  function intro() { if (!P.land) return; guide?.say('This is Sewar’s course, turned into a calculator. Each key prints what one test or build came to.', { buttons: [{ label: 'Print the first', do: () => press(lead) }] }) }
   function after() {
     if (dead || !guide || !last1 || job) return
     if (last1.id == 'total') { if (spoke.end) return; spoke.end = spoke.many = spoke.one = true; guide.mood('happy', 1600); return finale() }
@@ -290,8 +290,8 @@ export default async function (root, ctx) {
     P.head.m = move(pcx - P.pw / 2 + Math.max(24, Math.min(P.pw - 24, headX)), base + 19 - sink * 34, 3 - sink * 30)
     const paper = things.find(t => t.paper), piv = move(pcx, base, 0), back = move(-pcx, -base, 0); paper.m = mul(mul(piv, rotZ(tilt)), back); paper.mesh = paperMesh
     const list = things.filter(t => t != P.head || sink < .9)
-    for (const f of falling) { const t = f.t, mid = P.flatMax * .45, y = 60 * Math.min(1, t * 6) - 1500 * t * t * .9, x = f.dir * (60 * t + 90 * t * t) + Math.sin(t * 5) * 14; f.m = mul(mul(mul(mul(piv, move(x, y + mid, 60 + 180 * t)), rotZ(f.tilt - f.dir * (.05 + t * .55))), rotX(-Math.min(1, t * 1.4) * .75 - Math.sin(t * 6) * .12)), mul(move(0, -mid, 0), back)); list.push({ mesh: f.mesh, m: f.m, col: rgb(C.paper), mode: 2, tex: f.tex, gloss: .03 }) }
-    E.draw(list, { V, S, L, D, soft: (P.land ? 13 : 9) / (2 * LR), bg: [1, .76, .1] })
+    for (const f of falling) { const t = f.t, mid = P.flatMax * .45, y = 60 * Math.min(1, t * 6) - 1500 * t * t * .9, x = f.dir * (60 * t + 90 * t * t) + Math.sin(t * 5) * 14; f.m = mul(mul(mul(mul(piv, move(x, y + mid, 60 + 180 * t)), rotZ(f.tilt - f.dir * (.05 + t * .55))), rotX(-Math.min(1, t * 1.4) * .75 - Math.sin(t * 6) * .12)), mul(move(0, -mid, 0), back)); list.push({ mesh: f.mesh, m: f.m, col: rgb(C.paper), mode: 2, tex: f.tex, gloss: 0, rough: .35 }) }
+    E.draw(list, { V, S, L, D, soft: (P.land ? 24 : 13) / (2 * LR), bg: [.9, .85, .75] })
   }
 
   // ---- one clock for everything; it stops when nothing moves
@@ -361,13 +361,13 @@ export default async function (root, ctx) {
   const ro = new ResizeObserver(() => { if (!dead && (box.clientWidth != W || box.clientHeight != H)) layout() })
 
   layout(); ro.observe(box)
-  print({ id: 'start' }); intro()
-  if (!still) keys.forEach((k, i) => later(() => { k.dip = .8; kick(); later(() => { k.dip = 0; kick() }, 90) }, 150 + i * 42))
+  // the computer says what this is, the paper prints its line, and then one key asks to be pressed
+  const begin = () => { if (dead) return; print({ id: 'start' }); later(() => { ready = true; if (first) cap(lead) }, still ? 0 : 1500); later(pulse, 1700) }
   const asked = keys.find(k => k.c.id == ctx.start); if (asked) later(() => { if (!touched) { tap(asked); act(asked) } }, 1200)
   // the first key keeps nodding; after a while of nothing it presses itself, to show how it works
   let waited = 0
   const pulse = () => { if (!first) { lead.glow = lead.dip = 0; return kick() } if (!document.hidden) { if (++waited > 9 && !touched) { tap(lead); return act(lead) } if (!still) { lead.glow = .12; lead.dip = .4; kick(); later(() => { lead.glow = lead.dip = 0; kick() }, 320) } } later(pulse, 2400) }
-  later(pulse, 2600)
+  if (guide?.open && ctx.first !== false) guide.open(['This is a calculator.', 'Each key is something Sewar built or tested with AI.', 'Press one, and it prints what happened.'], [{ label: 'Show me' }]).then(() => later(begin, 250)); else { begin(); intro() }
 
   return () => {
     if (dead) return; dead = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); ro.disconnect(); document.removeEventListener('keydown', key); cv.removeEventListener('webglcontextlost', lost); play.end(); hostCss?.remove(); guide?.el?.classList.remove('till'); E?.end(); tape = []; root.replaceChildren()

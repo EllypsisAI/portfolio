@@ -1,4 +1,4 @@
-// Small 3D kit: shapes, one plastic shader, one soft shadow. No library.
+// Small 3D kit: shapes, one shader for matte, slightly grainy plastic, one soft shadow. No library.
 export const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[r + 4] * b[c * 4 + 1] + a[r + 8] * b[c * 4 + 2] + a[r + 12] * b[c * 4 + 3]; return o }
 export const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1])
 export const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]) }
@@ -53,12 +53,14 @@ export function saw(w, h, pitch) {
 
 const VS = `#version 300 es
 layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec2 t;
-uniform mat4 V,M,S;out vec3 N,P;out vec2 T;out vec4 Q;
-void main(){vec4 w=M*vec4(p,1.);P=w.xyz;N=mat3(M)*n;T=t;Q=S*w;gl_Position=V*w;}`
+uniform mat4 V,M,S;out vec3 N,P,U;out vec2 T;out vec4 Q;
+void main(){vec4 w=M*vec4(p,1.);P=w.xyz;U=p;N=mat3(M)*n;T=t;Q=S*w;gl_Position=V*w;}`
 const FS = `#version 300 es
 precision highp float;precision highp sampler2DShadow;
-in vec3 N,P;in vec2 T;in vec4 Q;out vec4 o;
-uniform sampler2D tex;uniform sampler2DShadow sh;uniform vec3 col,L;uniform float D,mode,gloss,lift,soft;
+in vec3 N,P,U;in vec2 T;in vec4 Q;out vec4 o;
+uniform sampler2D tex;uniform sampler2DShadow sh;uniform vec3 col,L;uniform float D,mode,gloss,lift,soft,rough,size;
+float h(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float shade(vec3 n){vec3 q=Q.xyz*.5+.5;float b=.0016+.003*(1.-max(dot(n,L),0.));float s=0.;
  float a=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283;
  for(int i=0;i<18;i++){float r=sqrt((float(i)+.5)/18.)*soft,f=float(i)*2.39996+a;s+=texture(sh,vec3(q.xy+vec2(cos(f),sin(f))*r,q.z-b));}return s/18.;}
@@ -70,6 +72,8 @@ void main(){
  }else if(mode>.5&&mode<1.5){vec4 k=texture(tex,T);if(k.a>.004){c=mix(c,pow(k.rgb/k.a,vec3(2.2)),k.a);g*=1.-k.a*.85;} // printed label
  }else if(mode>2.5&&mode<3.5){c*=pow(texture(tex,T).rgb,vec3(2.2)); // tray with baked contact shade
  }else if(mode>3.5){vec4 k=texture(tex,T);c=pow(k.rgb,vec3(2.2));}
+ vec2 q=U.xy/size;float a0=vn(q*.8),b0=vn(q*.19+9.),c0=vn(q*.012+3.); // moulded grain: fine speckle, soft mottling, slow drift
+ c*=1.+rough*((a0-.5)*.16+(b0-.5)*.10+(c0-.5)*.10);n=normalize(n+rough*.30*vec3(vn(q*.8+vec2(.7,0))-a0,vn(q*.8+vec2(0,.7))-a0,0));
  float d=max(dot(n,L),0.),s=shade(n);
  vec3 amb=mix(vec3(.30,.17,.17),vec3(.47,.46,.49),n.y*.35+n.z*.5+.2);
  if(mode>1.5&&mode<2.5)amb=mix(amb,vec3(.5,.49,.49),.7);
@@ -78,11 +82,12 @@ void main(){
  float w=mix(.5,.07,g);float box=smoothstep(.5+w,.36-w*.3,abs(bx))*smoothstep(.34+w,.22-w*.3,abs(by))*step(.05,r.z);
  float strip=smoothstep(.12,.05,abs(r.x-.72))*smoothstep(-.3,.3,r.z);
  float fr=.045+.955*pow(1.-max(dot(n,v),0.),5.);
- vec3 h=normalize(L+v);float sp=pow(max(dot(n,h),0.),mix(18.,130.,g))*mix(.12,.5,g);
+ vec3 hv=normalize(L+v);float sp=pow(max(dot(n,hv),0.),mix(18.,130.,g))*mix(.12,.5,g);
  vec3 e=mix(vec3(.35,.12,.10),vec3(1.),smoothstep(-.4,.8,r.y));
  vec3 x=c*(amb+d*s*.72);
  x+=g*(e*fr*.42+box*(.035+fr*.8)*mix(.4,1.,s)*.8+strip*.05)+sp*s*g;
  if(mode>3.5){x=c*1.15+box*.10+e*fr*.3;}
+ x*=1.06-.30*smoothstep(.12,.62,length((P.xy-vec2(-.10,.16)*D)/D)); // one soft light, a little to the left
  x+=lift*c;
  o=vec4(pow(clamp(x,0.,1.),vec3(1./2.2)),1.);}`
 const DV = `#version 300 es
@@ -128,7 +133,7 @@ export function engine(cv) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(...bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     const u = A.u; gl.useProgram(A.p); gl.uniformMatrix4fv(u.V, false, V); gl.uniformMatrix4fv(u.S, false, S); gl.uniform3fv(u.L, L); gl.uniform1f(u.D, D); gl.uniform1f(u.soft, soft); gl.uniform1i(u.tex, 0); gl.uniform1i(u.sh, 1)
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, depth); gl.activeTexture(gl.TEXTURE0)
-    for (const t of things) { gl.uniformMatrix4fv(u.M, false, t.m); gl.uniform3fv(u.col, t.col); gl.uniform1f(u.mode, t.mode || 0); gl.uniform1f(u.gloss, t.gloss ?? .6); gl.uniform1f(u.lift, t.lift || 0); if (t.tex) gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.bindVertexArray(t.mesh.vao); gl.drawElements(gl.TRIANGLES, t.mesh.n, gl.UNSIGNED_SHORT, 0) }
+    for (const t of things) { gl.uniformMatrix4fv(u.M, false, t.m); gl.uniform3fv(u.col, t.col); gl.uniform1f(u.mode, t.mode || 0); gl.uniform1f(u.gloss, t.gloss ?? .6); gl.uniform1f(u.lift, t.lift || 0); gl.uniform1f(u.rough, t.rough ?? 1); gl.uniform1f(u.size, t.size || 1); if (t.tex) gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.bindVertexArray(t.mesh.vao); gl.drawElements(gl.TRIANGLES, t.mesh.n, gl.UNSIGNED_SHORT, 0) }
     gl.bindVertexArray(null)
   }
   return { gl, mesh, refill, drop, tex, draw, dropTex: t => t && gl.deleteTexture(t), end: () => gl.getExtension('WEBGL_lose_context')?.loseContext() }
